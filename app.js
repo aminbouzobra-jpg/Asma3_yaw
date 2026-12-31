@@ -1,5 +1,7 @@
 
-// Asme3 Yaw - التطبيق الصوتي
+// =====================================
+// Asme3 Yaw - المساعد الصوتي للمخبزة
+// =====================================
 
 const listenBtn = document.getElementById("listen");
 const cancelBtn = document.getElementById("cancel");
@@ -16,7 +18,7 @@ let audioContext = null;
 let recognition = null;
 let alarmActive = false;
 
-// توحيد الكلمات العربية
+// توحيد النص العربي
 function normalize(text) {
   return String(text || "")
     .toLowerCase()
@@ -31,7 +33,7 @@ function normalize(text) {
     .trim();
 }
 
-// فهم المدة
+// فهم المدة والأوامر
 function getMinutes(text) {
   let t = normalize(text);
 
@@ -51,19 +53,15 @@ function getMinutes(text) {
     }
   }
 
-  // صيغ شائعة
+  // تحويل صيغ المدة
   t = t
     .replace(/دقيقتين/g, "2 دقائق")
     .replace(/ساعتين/g, "2 ساعات")
     .replace(/ثانيتين/g, "2 ثواني")
-    .replace(/نصف ساعة/g, "0.5 ساعة")
-    .replace(/نص ساعة/g, "0.5 ساعة")
-    .replace(/ساعة ونصف/g, "1.5 ساعة")
-    .replace(/ساعه ونص/g, "1.5 ساعة")
-    .replace(/دقيقة ونصف/g, "1.5 دقيقة")
-    .replace(/دقيقه ونص/g, "1.5 دقيقة")
-    .replace(/نصف دقيقة/g, "0.5 دقيقة")
-    .replace(/نص دقيقة/g, "0.5 دقيقة");
+    .replace(/نصف ساعة|نص ساعة/g, "0.5 ساعة")
+    .replace(/ساعة ونصف|ساعة ونص/g, "1.5 ساعة")
+    .replace(/دقيقة ونصف|دقيقة ونص/g, "1.5 دقيقة")
+    .replace(/نصف دقيقة|نص دقيقة/g, "0.5 دقيقة");
 
   const numbers = {
     "واحد": 1, "واحدة": 1, "وحد": 1,
@@ -88,7 +86,14 @@ function getMinutes(text) {
     "نصف": 0.5, "نص": 0.5
   };
 
-  const numberPattern = Object.keys(numbers)
+  // توحيد الكلمات الرقمية
+  const numberWords = Object.fromEntries(
+    Object.entries(numbers).map(([word, value]) => [
+      normalize(word), value
+    ])
+  );
+
+  const numberPattern = Object.keys(numberWords)
     .sort((a, b) => b.length - a.length)
     .map(word => word.replace(/[.*+?^${}()|[\]\\]/g, "\\$&"))
     .join("|");
@@ -107,7 +112,7 @@ function getMinutes(text) {
   let match;
 
   while ((match = regex.exec(t)) !== null) {
-    const value = numbers[match[1]] ?? Number(match[1]);
+    const value = numberWords[match[1]] ?? Number(match[1]);
     const unit = match[2];
 
     if (unit.startsWith("ساع")) {
@@ -121,7 +126,7 @@ function getMinutes(text) {
     found = true;
   }
 
-  // رقم مكتوب دون وحدة
+  // رقم دون وحدة
   if (!found) {
     const digit = t.match(/\d+(?:\.\d+)?/);
     if (digit) return Number(digit[0]);
@@ -130,7 +135,20 @@ function getMinutes(text) {
   return found && total > 0 ? total : null;
 }
 
-// عرض الوقت
+// تنسيق المدة
+function formatDuration(minutes) {
+  if (minutes >= 60 && minutes % 60 === 0) {
+    return (minutes / 60) + " ساعة";
+  }
+
+  if (minutes < 1) {
+    return Math.round(minutes * 60) + " ثانية";
+  }
+
+  return Number(minutes.toFixed(2)) + " دقيقة";
+}
+
+// تحديث العد التنازلي
 function updateClock() {
   if (!endTime) return;
 
@@ -152,7 +170,7 @@ function updateClock() {
   }
 }
 
-// تشغيل المنبه
+// تشغيل المؤقت
 function startTimer(minutes, commandText) {
   stopAlarm();
 
@@ -170,17 +188,7 @@ function startTimer(minutes, commandText) {
   timerInterval = setInterval(updateClock, 500);
 }
 
-function formatDuration(minutes) {
-  if (minutes >= 60 && minutes % 60 === 0) {
-    return (minutes / 60) + " ساعة";
-  }
-  if (minutes < 1) {
-    return Math.round(minutes * 60) + " ثانية";
-  }
-  return Number(minutes.toFixed(2)) + " دقيقة";
-}
-
-// صوت التنبيه
+// تشغيل صوت قصير
 function playBeep() {
   try {
     const AudioCtx = window.AudioContext || window.webkitAudioContext;
@@ -209,19 +217,39 @@ function playBeep() {
   }
 }
 
-// بدء الصوت والاهتزاز
+// إشعار الهاتف
+async function sendNotification() {
+  try {
+    if (
+      "Notification" in window &&
+      Notification.permission === "granted"
+    ) {
+      new Notification("Asme3 Yaw", {
+        body: "انتهى الوقت! ⏰",
+        icon: "manifest.json"
+      });
+    }
+  } catch (error) {
+    console.log("تعذر إرسال الإشعار", error);
+  }
+}
+
+// بدء التنبيه
 function startAlarm() {
   if (alarmActive) return;
+
   alarmActive = true;
 
   statusText.textContent = "انتهى الوقت!";
-  resultBox.textContent = "⏰ انتهى الوقت! أوقف التنبيه عند الضغط على إلغاء.";
+  resultBox.textContent =
+    "⏰ انتهى الوقت! اضغط إلغاء لإيقاف التنبيه.";
 
   playBeep();
   alarmInterval = setInterval(playBeep, 1200);
 
   if ("vibrate" in navigator) {
     navigator.vibrate([700, 300, 700, 300]);
+
     vibrationInterval = setInterval(() => {
       navigator.vibrate([700, 300, 700, 300]);
     }, 2200);
@@ -230,7 +258,7 @@ function startAlarm() {
   sendNotification();
 }
 
-// إيقاف الصوت والاهتزاز
+// إيقاف التنبيه
 function stopAlarm() {
   alarmActive = false;
 
@@ -243,26 +271,11 @@ function stopAlarm() {
   if ("vibrate" in navigator) navigator.vibrate(0);
 }
 
-// إشعار الهاتف
-async function sendNotification() {
-  try {
-    if ("Notification" in window &&
-        Notification.permission === "granted") {
-      new Notification("Asme3 Yaw", {
-        body: "انتهى الوقت! ⏰",
-        icon: "manifest.json",
-        vibrate: [700, 300, 700]
-      });
-    }
-  } catch (error) {
-    console.log("تعذر إرسال الإشعار", error);
-  }
-}
-
-// طلب إذن الإشعارات
+// طلب الإشعارات
 permissionBtn.addEventListener("click", async () => {
   if (!("Notification" in window)) {
-    statusText.textContent = "الإشعارات غير مدعومة في هذا المتصفح";
+    statusText.textContent =
+      "الإشعارات غير مدعومة في هذا المتصفح";
     return;
   }
 
@@ -279,7 +292,7 @@ permissionBtn.addEventListener("click", async () => {
   }
 });
 
-// إلغاء المنبه
+// إلغاء المؤقت والتنبيه
 cancelBtn.addEventListener("click", () => {
   if (timerInterval) clearInterval(timerInterval);
 
@@ -295,10 +308,12 @@ cancelBtn.addEventListener("click", () => {
 
 // التعرف على الصوت
 const SpeechRecognition =
-  window.SpeechRecognition || window.webkitSpeechRecognition;
+  window.SpeechRecognition ||
+  window.webkitSpeechRecognition;
 
 if (SpeechRecognition) {
   recognition = new SpeechRecognition();
+
   recognition.lang = "ar-DZ";
   recognition.continuous = false;
   recognition.interimResults = false;
@@ -309,13 +324,9 @@ if (SpeechRecognition) {
   };
 
   recognition.onresult = (event) => {
-    let recognizedText = "";
+    const recognizedText =
+      event.results[0][0].transcript.trim();
 
-    for (let i = 0; i < event.results[0].length; i++) {
-      recognizedText += event.results[0][i].transcript + " ";
-    }
-
-    recognizedText = recognizedText.trim();
     statusText.textContent = "سمعت: " + recognizedText;
 
     const minutes = getMinutes(recognizedText);
@@ -323,7 +334,8 @@ if (SpeechRecognition) {
     if (minutes && minutes > 0) {
       startTimer(minutes, recognizedText);
     } else {
-      resultBox.textContent = "لم أفهم المدة، حاول مرة أخرى";
+      resultBox.textContent =
+        "لم أفهم المدة، حاول مرة أخرى";
     }
   };
 
@@ -341,9 +353,13 @@ if (SpeechRecognition) {
       stopAlarm();
       listenBtn.disabled = true;
 
-      // تهيئة الصوت بعد ضغط المستخدم
-      const AudioCtx = window.AudioContext || window.webkitAudioContext;
-      if (AudioCtx && !audioContext) audioContext = new AudioCtx();
+      const AudioCtx =
+        window.AudioContext || window.webkitAudioContext;
+
+      if (AudioCtx && !audioContext) {
+        audioContext = new AudioCtx();
+      }
+
       if (audioContext && audioContext.state === "suspended") {
         audioContext.resume();
       }
@@ -351,16 +367,18 @@ if (SpeechRecognition) {
       recognition.start();
     } catch (error) {
       listenBtn.disabled = false;
-      statusText.textContent = "اضغط مرة أخرى لتشغيل الميكروفون";
+      statusText.textContent =
+        "اضغط مرة أخرى لتشغيل الميكروفون";
     }
   });
+
 } else {
   listenBtn.disabled = true;
   statusText.textContent =
     "التعرف على الصوت غير مدعوم. افتح التطبيق في Chrome.";
 }
 
-// تحديث الساعة عند العودة للتطبيق
+// تحديث الوقت عند العودة للتطبيق
 document.addEventListener("visibilitychange", () => {
   if (!document.hidden) updateClock();
 });
