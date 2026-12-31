@@ -1,0 +1,11 @@
+{
+  "name": "Asme3 Yaw",
+  "short_name": "Asme3 Yaw",
+  "description": "منبه صوتي بالدارجة الجزائرية",
+  "start_url": "./",
+  "display": "standalone",
+  "background_color": "#f4f6ff",
+  "theme_color": "#5267dc",
+  "lang": "ar",
+  "dir": "rtl"
+}
