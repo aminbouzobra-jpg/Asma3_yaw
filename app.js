@@ -1,95 +1,84 @@
 
 function getMinutes(text) {
   let t = text.toLowerCase()
-    .replace(/[إأآ]/g, "ا")
-    .replace(/[،,.؟?!]/g, " ")
-    .replace(/\s+/g, " ")
+    .replace(/[ًٌٍَُِّْـ]/g, "")
+    .replace(/[٠-٩]/g, d => "٠١٢٣٤٥٦٧٨٩".indexOf(d))
+    .replace(/[،,.!?؟]/g, " ")
     .trim();
 
+  // أوامر خاصة بالمخبزة
+  const customCommands = [
+    { words: ["كرواسو", "كرواصو"], minutes: 10 },
+    { words: ["نقطع كوفار", "نقطع كوفر"], minutes: 5 },
+    { words: ["كوفار مقطعا", "كوفار مقطع", "كوڤار مقطعا"], minutes: 15 },
+    { words: ["ليفاي", "لي فاي"], minutes: 20 },
+    { words: ["ليزوراي", "لي زوراي"], minutes: 20 },
+    { words: ["طوماطيش", "طماطيش"], minutes: 60 }
+  ];
+
+  for (const command of customCommands) {
+    if (command.words.some(word => t.includes(word))) {
+      return command.minutes;
+    }
+  }
+
   const numbers = {
-    "واحد": 1, "واحدة": 1, "وحدة": 1,
-    "زوج": 2, "اثنين": 2, "ثنين": 2,
+    "واحد": 1, "واحدة": 1,
+    "زوج": 2, "اثنين": 2, "اثنتين": 2,
     "ثلاثة": 3, "ثلاث": 3,
-    "اربعة": 4, "ربعة": 4,
-    "خمسة": 5, "خمسه": 5,
-    "ستة": 6, "سته": 6,
-    "سبعة": 7, "سبعه": 7,
-    "ثمانية": 8, "تمانية": 8,
-    "تسعة": 9, "تسعه": 9,
-    "عشرة": 10, "عشر": 10,
-    "حداش": 11, "احداش": 11,
-    "اثناش": 12, "طناش": 12,
-    "ثلاثطاش": 13, "اربعتاش": 14,
-    "خمستاش": 15, "عشرين": 20,
-    "ثلاثين": 30, "اربعين": 40,
-    "خمسين": 50, "ستين": 60
+    "اربعة": 4, "أربعة": 4,
+    "خمسة": 5, "خمس": 5,
+    "ستة": 6, "سبعة": 7,
+    "ثمانية": 8, "ثمان": 8,
+    "تسعة": 9, "عشرة": 10,
+    "عشر": 10, "احد عشر": 11,
+    "اثنا عشر": 12,
+    "ثلاثة عشر": 13,
+    "اربعة عشر": 14,
+    "خمسة عشر": 15,
+    "عشرين": 20, "عشرون": 20,
+    "ثلاثين": 30, "أربعين": 40,
+    "خمسين": 50, "ستين": 60,
+    "نصف": 0.5, "نص": 0.5
   };
 
-  const tokens = t.split(" ").map(word =>
-    numbers[word] !== undefined ? String(numbers[word]) : word
+  const numberPattern =
+    Object.keys(numbers).sort((a, b) => b.length - a.length)
+      .map(x => x.replace(/[.*+?^${}()|[\]\\]/g, "\\$&"))
+      .join("|");
+
+  const unitPattern =
+    "(?:ساعة|ساعات|ساعه|دقيقة|دقائق|دقيقه|دقايق|ثانية|ثواني|ثانيه|ثانية)";
+
+  const regex = new RegExp(
+    "(\\d+(?:\\.\\d+)?|" + numberPattern + ")\\s*(" + unitPattern + ")",
+    "g"
   );
 
   let total = 0;
   let found = false;
+  let match;
 
-  for (let i = 0; i < tokens.length; i++) {
-    let amount = 1;
-    const previous = tokens[i - 1];
+  while ((match = regex.exec(t)) !== null) {
+    const value = numbers[match[1]] ?? Number(match[1]);
+    const unit = match[2];
 
-    if (/^\d+$/.test(previous || "")) {
-      amount = Number(previous);
+    if (unit.startsWith("ساعة") || unit.startsWith("ساع")) {
+      total += value * 60;
+    } else if (unit.startsWith("ثان")) {
+      total += value / 60;
+    } else {
+      total += value;
     }
 
-    const word = tokens[i];
-
-    if (
-      ["ساعة", "ساعات", "ساعتين", "ساعتان",
-       "ساعه", "ساعت"].includes(word)
-    ) {
-      if (word === "ساعتين" || word === "ساعتان") amount = 2;
-      total += amount * 60;
-      found = true;
-    }
-
-    else if (
-      ["دقيقة", "دقائق", "دقايق", "دقيقه",
-       "دقيقةً"].includes(word)
-    ) {
-      total += amount;
-      found = true;
-    }
-
-    else if (
-      ["ثانية", "ثواني", "ثانيه"].includes(word)
-    ) {
-      total += amount / 60;
-      found = true;
-    }
-
-    if (word === "نصف" || word === "نص") {
-      if (tokens[i + 1] === "ساعة" ||
-          tokens[i + 1] === "ساعات") {
-        total += 30;
-        found = true;
-      }
-    }
-
-    if (word === "ربع") {
-      if (tokens[i + 1] === "ساعة" ||
-          tokens[i + 1] === "ساعات") {
-        total += 15;
-        found = true;
-      }
-    }
-
-    if (word === "ساعة" && 
-        (tokens[i + 1] === "ونصف" ||
-         tokens[i + 1] === "ونص")) {
-      total += 30;
-    }
+    found = true;
   }
 
-  if (!found) return null;
+  // أرقام بدون وحدة
+  if (!found) {
+    const digit = t.match(/\d+(?:\.\d+)?/);
+    if (digit) return Number(digit[0]);
+  }
 
-  return Math.ceil(total);
+  return found ? total : null;
 }
