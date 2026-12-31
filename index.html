@@ -1,1 +1,42 @@
 
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#5267dc">
+  <title>Asme3 Yaw</title>
+  <link rel="manifest" href="manifest.json">
+  <link rel="stylesheet" href="style.css">
+</head>
+<body>
+  <main class="app">
+    <h1>Asme3 Yaw</h1>
+    <p class="subtitle">منبهك يفهم كلامك بالدارجة الجزائرية</p>
+
+    <div class="clock" id="clock">00:00</div>
+    <p id="status">اضغط على الميكروفون وتكلم</p>
+
+    <button id="listen" class="mic">🎙️</button>
+    <p class="hint">مثلاً: دير 10 دقائق</p>
+
+    <div class="result" id="result">
+      لا يوجد منبه حالياً
+    </div>
+
+    <button id="cancel" class="cancel">إلغاء المنبه</button>
+    <button id="permission" class="permission">تفعيل الإشعارات</button>
+
+    <h3>الأوامر المدعومة</h3>
+    <ul>
+      <li>دير 10 دقائق</li>
+      <li>راني حاب نوض بعد 8 ساعات</li>
+      <li>دير منبه بعد نصف ساعة</li>
+      <li>دير منبه بعد ساعة ونصف</li>
+    </ul>
+  </main>
+
+  <script src="app.js"></script>
+</body>
+</html>
+
