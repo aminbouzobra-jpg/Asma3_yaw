@@ -331,13 +331,12 @@ if (SpeechRecognition) {
 
     const minutes = getMinutes(recognizedText);
 
-    if (minutes && minutes > 0) {
-      startTimer(minutes, recognizedText);
-    } else {
-      resultBox.textContent =
-        "لم أفهم المدة، حاول مرة أخرى";
-    }
-  };
+if (minutes && minutes > 0) {
+  startTimer(minutes, recognizedText);
+} else {
+  resultBox.textContent =
+    "لم أفهم المدة، حاول مرة أخرى";
+}
 
   recognition.onerror = (event) => {
     statusText.textContent =
